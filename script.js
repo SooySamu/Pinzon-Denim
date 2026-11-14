@@ -89,7 +89,7 @@ function inyectarFooter() {
   const footerRoot = document.getElementById("footer-root");
   if (!footerRoot) return;
   footerRoot.innerHTML = `
-    <footer id="contacto" style="background-color: #ffffff; border-top: 1px solid #e5e7eb; font-size: 0.875rem; color: #4b5563; padding-top: 3rem; padding-bottom: 2rem;">
+    <footer id="contacto" style="background-color: #e6eaf5; border-top: 1px solid #dcdfe9; font-size: 0.875rem; color: #4b5563; padding-top: 3rem; padding-bottom: 2rem;">
       <div style="max-width: 1280px; margin: 0 auto; padding: 0 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2rem;">
         
         <div>
@@ -124,7 +124,7 @@ function inyectarFooter() {
         <div>
           <h4 style="font-weight: 700; color: #000; text-transform: uppercase; margin-bottom: 1rem;">Síguenos</h4>
           <div style="display: flex; gap: 1rem; font-size: 1.25rem; margin-bottom: 1rem;">
-            <a href="#" style="color: #000;"><i class="fa-brands fa-instagram"></i></a>
+            <a href="https://www.instagram.com/pinzon_denim/" style="color: #000;"><i class="fa-brands fa-instagram"></i></a>
             <a href="#" style="color: #000;"><i class="fa-brands fa-facebook"></i></a>
             <a href="#" style="color: #000;"><i class="fa-brands fa-tiktok"></i></a>
             <a href="#" style="color: #000;"><i class="fa-brands fa-whatsapp"></i></a>
