@@ -18,15 +18,72 @@
   <div id="header-root"></div>
 
   <!-- 2. SECCIÓN HERO -->
-  <section class="hero-section">
-    <img src="Images/Head.png"
-      alt="Pinzón Denim Collection" class="hero-bg-img">
+  <section class="hero-carousel" id="heroCarousel">
+  
+  <!-- DIAPOSITIVA 1: LA MARCA Y TIENDA (Lista para tu foto de tienda) -->
+  <div class="hero-slide active" style="background-image: url('https://images.unsplash.com/photo-1441986300917-64674bd600d8?q=80&w=1600');">
+    <div class="hero-overlay"></div>
     <div class="hero-content">
-      <p class="hero-tag">Nueva Colección Cápsula</p>
-      <h1 class="hero-title">Pinzón</h1>
-      <a href="catalogo.html?categoria=todos" class="btn-primary">Comprar</a>
+      <div class="hero-tag-wrapper">
+        <span class="hero-line"></span>
+        <span class="hero-tag">CONFECCIÓN ÉTICA & AUTOR</span>
+      </div>
+      <h1 class="hero-title">¡El denim con alma<br>nace en Pinzón!</h1>
+      <p class="hero-desc">
+        Descubre nuestra tienda y taller en Bogotá. Diseños de autor con siluetas holgadas, acabados intervenidos y lujo accesible hechos por familias trabajadoras.
+      </p>
+      <a href="nosotros.html" class="hero-btn">Conoce nuestra tienda</a>
     </div>
-  </section>
+  </div>
+
+  <!-- DIAPOSITIVA 2: NUEVA COLECCIÓN -->
+  <div class="hero-slide" style="background-image: url('https://images.unsplash.com/photo-1541099649105-f69ad21f3246?q=80&w=1600');">
+    <div class="hero-overlay"></div>
+    <div class="hero-content">
+      <div class="hero-tag-wrapper">
+        <span class="hero-line"></span>
+        <span class="hero-tag">NUEVA COLECCIÓN CÁPSULA</span>
+      </div>
+      <h1 class="hero-title">Siluetas holgadas<br>que definen estilo</h1>
+      <p class="hero-desc">
+        Prendas en denim pesado de alta durabilidad con detalles artesanales únicos. Piezas pensadas para destacar en cada paso.
+      </p>
+      <a href="catalogo.html?categoria=new" class="hero-btn">Explorar colección</a>
+    </div>
+  </div>
+
+  <!-- DIAPOSITIVA 3: VENTA MAYORISTA Y CATÁLOGO -->
+  <div class="hero-slide" style="background-image: url('https://images.unsplash.com/photo-1576995853123-5a10305d93c0?q=80&w=1600');">
+    <div class="hero-overlay"></div>
+    <div class="hero-content">
+      <div class="hero-tag-wrapper">
+        <span class="hero-line"></span>
+        <span class="hero-tag">DISTRIBUCIÓN B2C & B2B</span>
+      </div>
+      <h1 class="hero-title">Calidad de taller<br>directo a tus manos</h1>
+      <p class="hero-desc">
+        Adquiere prendas individuales o abastece tu tienda multimarca con estándares de confección superior y soporte directo.
+      </p>
+      <a href="catalogo.html?categoria=todos" class="hero-btn">Ver catálogo</a>
+    </div>
+  </div>
+
+  <!-- FLECHAS DE NAVEGACIÓN -->
+  <button class="carousel-arrow prev" onclick="moverCarrusel(-1)" aria-label="Anterior">
+    <i class="fa-solid fa-chevron-left"></i>
+  </button>
+  <button class="carousel-arrow next" onclick="moverCarrusel(1)" aria-label="Siguiente">
+    <i class="fa-solid fa-chevron-right"></i>
+  </button>
+
+  <!-- INDICADORES INFERIORES TIPO BARRA -->
+  <div class="carousel-indicators" id="carouselIndicators">
+    <span class="indicator-bar active" onclick="irASlide(0)"></span>
+    <span class="indicator-bar" onclick="irASlide(1)"></span>
+    <span class="indicator-bar" onclick="irASlide(2)"></span>
+  </div>
+
+</section>
 
   <!-- 3. CUADRÍCULA DE CATEGORÍAS -->
   <section id="categorias" class="categories-section">

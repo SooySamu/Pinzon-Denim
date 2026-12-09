@@ -85,6 +85,50 @@ function inyectarHeader() {
   `;
 }
 
+// --- CARRUSEL DEL HERO PRINCIPAL ---
+let slideActual = 0;
+let intervaloCarrusel;
+
+function iniciarCarrusel() {
+  const slides = document.querySelectorAll('.hero-slide');
+  if (slides.length === 0) return;
+
+  intervaloCarrusel = setInterval(() => {
+    moverCarrusel(1);
+  }, 6000); // Cambia suavemente cada 6 segundos
+}
+
+function moverCarrusel(direccion) {
+  const slides = document.querySelectorAll('.hero-slide');
+  if (slides.length === 0) return;
+
+  const nuevoIndice = (slideActual + direccion + slides.length) % slides.length;
+  irASlide(nuevoIndice);
+}
+
+function irASlide(indice) {
+  const slides = document.querySelectorAll('.hero-slide');
+  const indicadores = document.querySelectorAll('.indicator-bar');
+  if (slides.length === 0) return;
+
+  slides.forEach(s => s.classList.remove('active'));
+  indicadores.forEach(ind => ind.classList.remove('active'));
+
+  slideActual = indice;
+  slides[slideActual].classList.add('active');
+  if (indicadores[slideActual]) {
+    indicadores[slideActual].classList.add('active');
+  }
+
+  // Reiniciar el temporizador automático al interactuar manualmente
+  clearInterval(intervaloCarrusel);
+  intervaloCarrusel = setInterval(() => {
+    moverCarrusel(1);
+  }, 6000);
+}
+
+document.addEventListener('DOMContentLoaded', iniciarCarrusel);
+
 function inyectarFooter() {
   const footerRoot = document.getElementById("footer-root");
   if (!footerRoot) return;
@@ -255,54 +299,118 @@ async function cargarCatalogo() {
 }
 
 // --- 3.1 RENDERIZADO INTERACTIVO DEL CATÁLOGO ---
+
+// --- 3.2 INTERACCIÓN DE CAMBIO DE COLOR EN TARJETA ---
+// --- HELPERS DE INVENTARIO EN CASCADA (PRENDA -> COLOR -> TALLA) Y DESCUENTOS ---
+function calcularPorcentajeDescuento(precioAnterior, precioActual) {
+  if (!precioAnterior || precioAnterior <= precioActual) return 0;
+  return Math.round(((precioAnterior - precioActual) / precioAnterior) * 100);
+}
+
+function obtenerStockColor(producto, color) {
+  const stockPrenda = producto.unidades !== undefined ? Number(producto.unidades) : 99;
+  if (stockPrenda <= 0) return 0;
+
+  const stockColor = color.unidades !== undefined ? Number(color.unidades) : 99;
+  if (stockColor <= 0) return 0;
+
+  const tallasColor = color.tallas || producto.tallas || [];
+  if (tallasColor.length > 0 && typeof tallasColor[0] === 'object') {
+    const sumaTallas = tallasColor.reduce((acc, t) => acc + (Number(t.unidades) || 0), 0);
+    return sumaTallas > 0 ? Math.min(stockPrenda, stockColor, sumaTallas) : 0;
+  }
+
+  return Math.min(stockPrenda, stockColor);
+}
+
+function obtenerStockTalla(producto, color, tallaObj) {
+  const stockColor = obtenerStockColor(producto, color);
+  if (stockColor <= 0) return 0;
+
+  if (typeof tallaObj === 'object') {
+    const stockT = tallaObj.unidades !== undefined ? Number(tallaObj.unidades) : 99;
+    return stockT <= 0 ? 0 : Math.min(stockColor, stockT);
+  }
+  return stockColor;
+}
+
+function generarHTMLTallasOverlay(producto, color) {
+  const tallasLista = color.tallas || producto.tallas || [];
+  return tallasLista.map(item => {
+    const nombreTalla = typeof item === 'object' ? item.talla : item;
+    const stock = obtenerStockTalla(producto, color, item);
+    return `<span class="card-size-badge ${stock <= 0 ? 'talla-agotada' : ''}">${nombreTalla}</span>`;
+  }).join("");
+}
+
+function generarHTMLBadgeEstado(producto, color) {
+  const stock = obtenerStockColor(producto, color);
+  if (stock <= 0) {
+    return `<span class="badge-estado badge-agotado">AGOTADO</span>`;
+  }
+  const pctDescuento = calcularPorcentajeDescuento(producto.precioAnterior, producto.precio);
+  if (pctDescuento > 0) {
+    return `<span class="badge-estado badge-descuento">-${pctDescuento}% OFF</span>`;
+  }
+  return "";
+}
+
+// --- 3.1 RENDERIZADO INTERACTIVO DEL CATÁLOGO ---
 function renderizarProductos(productos) {
   const grid = document.getElementById("productGrid");
   if (!grid) return;
   grid.innerHTML = "";
 
   productos.forEach(producto => {
-    const imgPortada = producto.colores[0].imagenes[0];
-    
-    // Generar bolitas de color verticales en la esquina superior derecha
+    const colorInicial = producto.colores[0];
+    const imgPortada = colorInicial.imagenes[0];
+    const stockInicial = obtenerStockColor(producto, colorInicial);
+    const pctDescuento = calcularPorcentajeDescuento(producto.precioAnterior, producto.precio);
+
     const coloresHTML = producto.colores.map((col, idx) => `
       <div class="card-color-dot ${idx === 0 ? 'activo' : ''}" 
            style="background-color: ${col.hex};" 
            title="${col.nombre}"
-           onclick="cambiarColorTarjeta(event, '${producto.id}', '${col.imagenes[0]}', this)">
+           onclick="cambiarColorTarjeta(event, '${producto.id}', ${idx}, this)">
       </div>
     `).join("");
 
-    // Generar insignias de tallas para el degradado inferior en hover
-    const tallasHTML = producto.tallas.map(talla => `
-      <span class="card-size-badge">${talla}</span>
-    `).join("");
+    const tallasHTML = generarHTMLTallasOverlay(producto, colorInicial);
+    const badgeHTML = generarHTMLBadgeEstado(producto, colorInicial);
+
+    const precioHTML = pctDescuento > 0
+      ? `<div class="price-wrapper">
+           <span class="product-price" style="margin-bottom:0;">${formatPrice(producto.precio)}</span>
+           <span class="precio-anterior">${formatPrice(producto.precioAnterior)}</span>
+         </div>`
+      : `<span class="product-price">${formatPrice(producto.precio)}</span>`;
 
     grid.innerHTML += `
       <div class="product-card" data-category="${producto.categorias.join(" ")}" style="display:flex; flex-direction:column;">
         
         <div class="product-img-wrapper">
-          <!-- Bolitas de color en la esquina superior derecha -->
+          <div class="card-badges-container" id="badge-card-${producto.id}">
+            ${badgeHTML}
+          </div>
+
           <div class="card-color-swatches">
             ${coloresHTML}
           </div>
 
-          <!-- Imagen con enlace a la vista de detalle -->
           <a href="producto.html?id=${producto.id}">
-            <img src="${imgPortada}" id="img-card-${producto.id}" class="product-img" alt="${producto.titulo}">
+            <img src="${imgPortada}" id="img-card-${producto.id}" class="product-img ${stockInicial <= 0 ? 'img-agotada' : ''}" alt="${producto.titulo}">
           </a>
 
-          <!-- Degradado inferior visible en Hover con las tallas -->
-          <div class="card-sizes-overlay">
+          <div class="card-sizes-overlay" id="sizes-card-${producto.id}">
             ${tallasHTML}
           </div>
         </div>
 
-        <!-- Información de la prenda -->
         <a href="producto.html?id=${producto.id}" style="text-decoration:none; color:inherit;">
           <div class="product-info" style="padding-top: 0.75rem;">
             <span class="product-tag">${producto.etiqueta}</span>
             <h3 class="product-title" style="margin: 0.25rem 0;">${producto.titulo}</h3>
-            <span class="product-price">${formatPrice(producto.precio)}</span>
+            ${precioHTML}
           </div>
         </a>
 
@@ -312,21 +420,36 @@ function renderizarProductos(productos) {
 }
 
 // --- 3.2 INTERACCIÓN DE CAMBIO DE COLOR EN TARJETA ---
-function cambiarColorTarjeta(event, productoId, nuevaImg, elementoDot) {
+function cambiarColorTarjeta(event, productoId, colorIndex, elementoDot) {
   event.preventDefault();
-  event.stopPropagation(); // Evita redirigir a producto.html al hacer clic en el círculo
+  event.stopPropagation();
 
+  const producto = productosGlobal.find(p => p.id === productoId);
+  if (!producto) return;
+
+  const colorSeleccionado = producto.colores[colorIndex];
   const imgCard = document.getElementById(`img-card-${productoId}`);
-  if (!imgCard) return;
+  const badgeContainer = document.getElementById(`badge-card-${productoId}`);
+  const sizesContainer = document.getElementById(`sizes-card-${productoId}`);
+  const stockColor = obtenerStockColor(producto, colorSeleccionado);
 
-  // Transición suave de opacidad
-  imgCard.style.opacity = 0;
-  setTimeout(() => {
-    imgCard.src = nuevaImg;
-    imgCard.style.opacity = 1;
-  }, 200);
+  if (imgCard) {
+    imgCard.style.opacity = 0;
+    setTimeout(() => {
+      imgCard.src = colorSeleccionado.imagenes[0];
+      imgCard.classList.toggle('img-agotada', stockColor <= 0);
+      imgCard.style.opacity = 1;
+    }, 200);
+  }
 
-  // Marcar el círculo activo
+  if (badgeContainer) {
+    badgeContainer.innerHTML = generarHTMLBadgeEstado(producto, colorSeleccionado);
+  }
+
+  if (sizesContainer) {
+    sizesContainer.innerHTML = generarHTMLTallasOverlay(producto, colorSeleccionado);
+  }
+
   const container = elementoDot.parentElement;
   container.querySelectorAll('.card-color-dot').forEach(dot => dot.classList.remove('activo'));
   elementoDot.classList.add('activo');

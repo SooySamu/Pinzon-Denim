@@ -349,8 +349,9 @@
                 const respuesta = await fetch("products.json");
                 const productos = await respuesta.json();
 
-                prendaActual = productos.find(p => p.id === idParam) || productos[0]; // Carga la primera prenda por defecto si no hay ID
+                prendaActual = productos.find(p => p.id === idParam) || productos[0];
                 colorSeleccionado = prendaActual.colores[0];
+                tallaSeleccionada = null;
 
                 renderizarDetalle();
                 cargarRelacionados(productos);
@@ -359,8 +360,45 @@
             }
         }
 
+        function obtenerTallasDeColor(prenda, color) {
+            return color.tallas || prenda.tallas || [];
+        }
+
+        function obtenerStockTallaSeleccionada() {
+            if (!tallaSeleccionada) return null;
+            const listaTallas = obtenerTallasDeColor(prendaActual, colorSeleccionado);
+            const encontrada = listaTallas.find(t => (typeof t === 'object' ? t.talla : t) === tallaSeleccionada);
+            if (!encontrada) return 0;
+            return obtenerStockTalla(prendaActual, colorSeleccionado, encontrada);
+        }
+
         function renderizarDetalle() {
             const vista = document.getElementById("vistaProducto");
+            const stockColorActual = obtenerStockColor(prendaActual, colorSeleccionado);
+            const stockTallaActual = obtenerStockTallaSeleccionada();
+            
+            // Está agotado si la prenda = 0, el color = 0, o la talla seleccionada = 0
+            const estaAgotado = stockColorActual <= 0 || (tallaSeleccionada !== null && stockTallaActual <= 0);
+            const stockMaximoDisponible = tallaSeleccionada !== null ? stockTallaActual : stockColorActual;
+
+            if (cantidadSeleccionada > stockMaximoDisponible && stockMaximoDisponible > 0) {
+                cantidadSeleccionada = stockMaximoDisponible;
+            }
+
+            // Etiqueta AGOTADO (prioritaria) o -XX% OFF
+            const badgeHTML = estaAgotado
+                ? `<span class="badge-estado badge-agotado">AGOTADO</span>`
+                : generarHTMLBadgeEstado(prendaActual, colorSeleccionado);
+
+            // Precio con descuento si aplica
+            const pctDescuento = calcularPorcentajeDescuento(prendaActual.precioAnterior, prendaActual.precio);
+            const precioHTML = pctDescuento > 0
+                ? `<div class="price-wrapper" style="margin-bottom: 1.25rem;">
+                     <p class="producto-precio" style="margin-bottom: 0;">${formatPrice(prendaActual.precio)}</p>
+                     <span class="precio-anterior" style="font-size: 1.05rem;">${formatPrice(prendaActual.precioAnterior)}</span>
+                   </div>`
+                : `<p class="producto-precio">${formatPrice(prendaActual.precio)}</p>`;
+
             const fotosHTML = colorSeleccionado.imagenes.map((img, i) =>
                 `<img src="${img}" class="miniatura-img ${i === fotoIndexActual ? 'activa' : ''}" onclick="seleccionarFoto(${i})">`
             ).join("");
@@ -369,9 +407,30 @@
                 `<div class="color-swatch ${col.nombre === colorSeleccionado.nombre ? 'activo' : ''}" style="background-color: ${col.hex};" onclick="cambiarColor(${i})" title="${col.nombre}"></div>`
             ).join("");
 
-            const tallasHTML = prendaActual.tallas.map(talla =>
-                `<button class="btn-talla ${talla === tallaSeleccionada ? 'activa' : ''}" onclick="seleccionarTalla('${talla}', this)">${talla}</button>`
-            ).join("");
+            const listaTallas = obtenerTallasDeColor(prendaActual, colorSeleccionado);
+            const tallasHTML = listaTallas.map(item => {
+                const nombreTalla = typeof item === 'object' ? item.talla : item;
+                const stockT = obtenerStockTalla(prendaActual, colorSeleccionado, item);
+                const claseAgotada = stockT <= 0 ? 'talla-agotada' : '';
+                const claseActiva = nombreTalla === tallaSeleccionada ? 'activa' : '';
+                return `<button class="btn-talla ${claseActiva} ${claseAgotada}" onclick="seleccionarTalla('${nombreTalla}')">${nombreTalla}</button>`;
+            }).join("");
+
+            // Botón dinámico: WhatsApp si está agotado vs Añadir al carrito si hay stock
+            const zonaAccionHTML = estaAgotado
+                ? `<button class="btn-avisar-whatsapp" onclick="avisarDisponibilidadWhatsApp()">
+                     <i class="fa-brands fa-whatsapp" style="font-size: 1.15rem;"></i>
+                     <span>AVISARME CUANDO ESTÉ DISPONIBLE</span>
+                   </button>`
+                : `<div class="contador-box">
+                     <button class="btn-cant" onclick="modificarCantidad(-1)">-</button>
+                     <span class="cant-numero" id="cantDisplay">${cantidadSeleccionada}</span>
+                     <button class="btn-cant" onclick="modificarCantidad(1, ${stockMaximoDisponible})">+</button>
+                   </div>
+                   <button class="btn-add-cart" onclick="prepararParaCarrito()">
+                     <span>AÑADIR AL CARRITO</span>
+                     <i class="fa-solid fa-arrow-right"></i>
+                   </button>`;
 
             vista.innerHTML = `
         <!-- GALERÍA LADO IZQUIERDO -->
@@ -379,12 +438,17 @@
           <div class="miniaturas">${fotosHTML}</div>
           
           <div class="img-principal-box">
+            <!-- ETIQUETA AGOTADO O DESCUENTO -->
+            <div class="card-badges-container">
+              ${badgeHTML}
+            </div>
+
             <!-- FLECHAS NAVEGADORAS FLOTANTES -->
             <button class="flecha-nav flecha-prev" onclick="cambiarFotoFlecha(-1)">
               <i class="fa-solid fa-chevron-left"></i>
             </button>
             
-            <img src="${colorSeleccionado.imagenes[fotoIndexActual]}" id="fotoPrincipal" class="img-principal" alt="${prendaActual.titulo}">
+            <img src="${colorSeleccionado.imagenes[fotoIndexActual]}" id="fotoPrincipal" class="img-principal ${estaAgotado ? 'img-agotada' : ''}" alt="${prendaActual.titulo}">
             
             <button class="flecha-nav flecha-next" onclick="cambiarFotoFlecha(1)">
               <i class="fa-solid fa-chevron-right"></i>
@@ -395,7 +459,7 @@
         <!-- INFORMACIÓN LADO DERECHO -->
         <div class="info-lado">
           <h1 class="producto-titulo">${prendaActual.titulo}</h1>
-          <p class="producto-precio">${formatPrice(prendaActual.precio)}</p>
+          ${precioHTML}
           
           <!-- DESCRIPCIÓN EN TEXTO CORRIDO -->
           <p class="producto-descripcion">${prendaActual.descripcion}</p>
@@ -408,22 +472,13 @@
           
           <!-- VARIANTES DE TALLA -->
           <div class="seccion-opcion">
-            <span class="opcion-label">Talla</span>
+            <span class="opcion-label">Talla ${tallaSeleccionada && estaAgotado ? '<span style="color:#64748b; font-weight:500;">(Agotada en esta talla)</span>' : ''}</span>
             <div class="tallas-grid">${tallasHTML}</div>
           </div>
           
-          <!-- CONTADOR Y BOTÓN AÑADIR AL CARRITO -->
+          <!-- ACCIONES DE COMPRA O AVISO DE DISPONIBILIDAD -->
           <div class="acciones-compra">
-            <div class="contador-box">
-              <button class="btn-cant" onclick="modificarCantidad(-1)">-</button>
-              <span class="cant-numero" id="cantDisplay">${cantidadSeleccionada}</span>
-              <button class="btn-cant" onclick="modificarCantidad(1)">+</button>
-            </div>
-            
-            <button class="btn-add-cart" onclick="prepararParaCarrito()">
-              <span>AÑADIR AL CARRITO</span>
-              <i class="fa-solid fa-arrow-right"></i>
-            </button>
+            ${zonaAccionHTML}
           </div>
 
           <!-- DESPLEGABLE EXCLUSIVO DE ENVÍOS Y DEVOLUCIONES -->
@@ -442,7 +497,6 @@
       `;
         }
 
-        /* CAMBIO DE FOTOS Y ANIMACIÓN FADE SUAVE */
         function seleccionarFoto(index) {
             fotoIndexActual = index;
             actualizarFotoPrincipal();
@@ -471,18 +525,20 @@
 
         function cambiarColor(indiceColor) {
             colorSeleccionado = prendaActual.colores[indiceColor];
+            tallaSeleccionada = null;
             fotoIndexActual = 0;
+            cantidadSeleccionada = 1;
             renderizarDetalle();
         }
 
-        function seleccionarTalla(talla, btn) {
+        function seleccionarTalla(talla) {
             tallaSeleccionada = talla;
-            document.querySelectorAll('.btn-talla').forEach(el => el.classList.remove('activa'));
-            btn.classList.add('activa');
+            cantidadSeleccionada = 1;
+            renderizarDetalle();
         }
 
-        function modificarCantidad(delta) {
-            cantidadSeleccionada = Math.max(1, cantidadSeleccionada + delta);
+        function modificarCantidad(delta, maxStock = 99) {
+            cantidadSeleccionada = Math.min(maxStock, Math.max(1, cantidadSeleccionada + delta));
             const display = document.getElementById("cantDisplay");
             if (display) display.innerText = cantidadSeleccionada;
         }
@@ -496,13 +552,24 @@
             if (icono) icono.style.transform = estaAbierto ? "rotate(0deg)" : "rotate(180deg)";
         }
 
+        function avisarDisponibilidadWhatsApp() {
+            const detalleTalla = tallaSeleccionada ? ` en talla *${tallaSeleccionada}*` : "";
+            const mensaje = `Hola *Pinzón*, vi que la prenda *${prendaActual.titulo}* (color *${colorSeleccionado.nombre}*${detalleTalla}) está agotada en la web. ¿Me podrían avisar cuando vuelva a estar disponible o lleguen más unidades?`;
+            window.open(`https://wa.me/${phoneNumber}?text=${encodeURIComponent(mensaje)}`, '_blank');
+        }
+
         function prepararParaCarrito() {
             if (!tallaSeleccionada) {
                 alert("Por favor selecciona una talla antes de añadir al carrito.");
                 return;
             }
 
-            // Agrega según la cantidad elegida
+            const stockDisponible = obtenerStockTallaSeleccionada();
+            if (stockDisponible <= 0) {
+                alert("Lo sentimos, esta talla se encuentra agotada.");
+                return;
+            }
+
             for (let i = 0; i < cantidadSeleccionada; i++) {
                 addToCart(prendaActual.titulo, prendaActual.precio, colorSeleccionado.imagenes[fotoIndexActual], tallaSeleccionada, colorSeleccionado.nombre);
             }
@@ -516,10 +583,15 @@
             const filtrados = productos.filter(p => p.categorias.includes(catPrincipal) && p.id !== prendaActual.id);
 
             filtrados.forEach(p => {
+                const col0 = p.colores[0];
+                const stock0 = obtenerStockColor(p, col0);
+                const badgeRel = generarHTMLBadgeEstado(p, col0);
+
                 grid.innerHTML += `
-          <div style="min-width: 240px; flex: 0 0 auto;">
+          <div style="min-width: 240px; flex: 0 0 auto; position: relative;">
+            <div class="card-badges-container">${badgeRel}</div>
             <a href="producto.html?id=${p.id}" style="text-decoration:none; color:inherit;">
-              <img src="${p.colores[0].imagenes[0]}" style="width: 100%; height: 320px; object-fit: cover; border-radius: 12px; transition: transform 0.3s ease;">
+              <img src="${col0.imagenes[0]}" class="${stock0 <= 0 ? 'img-agotada' : ''}" style="width: 100%; height: 320px; object-fit: cover; border-radius: 12px; transition: transform 0.3s ease;">
               <h4 style="font-weight: 700; margin-top: 0.75rem; font-size: 0.875rem; margin-bottom: 0.25rem;">${p.titulo}</h4>
               <span style="font-size: 0.875rem; color: #4b5563;">${formatPrice(p.precio)}</span>
             </a>
